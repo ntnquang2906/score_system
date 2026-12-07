@@ -1,4 +1,5 @@
-# Stack dev/staging. Chạy: docker compose up -d --build
+# Stack của hệ thống (đang dùng cho cả production tại thư mục triển khai). Chạy: docker compose up -d --build
+# Trước mọi lệnh thay đổi trạng thái: docker compose ls để chắc đúng project "score".
 
 # Log của mọi container: xoay vòng, tối đa 5 tệp x 10 MB (mặc định json-file không giới hạn, có thể đầy đĩa)
 x-logging: &logging

@@ -85,6 +85,8 @@ cd frontend && npm install && npm run build   # tạo frontend/dist (Nginx phụ
 - Sửa code backend: `docker compose restart queue` (worker giữ code cũ); sửa `docker/evidence-ai/`: `docker compose up -d --build evidence-ai`;
   sửa giao diện: `npm run build`.
 - Chạy test: `docker compose exec app php artisan test` (dùng database riêng `score_test`, không đụng dữ liệu thật).
+  Production cài thư viện bằng `composer install --no-dev` nên không có PHPUnit: cài tạm `composer install`, chạy test,
+  rồi `composer install --no-dev` lại.
 
 ## Sao lưu và khôi phục
 

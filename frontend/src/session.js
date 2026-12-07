@@ -15,7 +15,7 @@ export const canSeeEvaluations = () => hasRole('admin', 'editor', 'viewer', 'uni
 // Chỉ tài khoản đại diện đơn vị đã được gán đơn vị mới nộp bài (tên đơn vị lấy theo tài khoản)
 export const canSubmit = () => hasRole('unit') && !!session.user?.unit_name
 export const canManageAccounts = () => hasRole('admin')
-export const isUnitOnly = () => hasRole('unit') && !hasRole('admin', 'editor')
+export const isUnitOnly = () => session.user?.level === 'unit'
 
 /** Nhãn cấp tài khoản (mỗi tài khoản đúng 1 cấp): Quản trị / Lãnh đạo / Đại diện đơn vị */
 export const levelLabel = () => {

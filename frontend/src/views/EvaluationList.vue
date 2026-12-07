@@ -3,12 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
 import { formatTime, t } from '../i18n'
-import { canSeeAllEvaluations, isUnitOnly, session } from '../session'
+import { canSeeAllEvaluations, isUnitOnly } from '../session'
 
 const route = useRoute()
 const router = useRouter()
 const unitOnly = isUnitOnly()
-const selfService = unitOnly && !session.user.unit_name   // tài khoản tạm: chỉ thấy bài mình nộp
 
 const data = ref(null)
 const error = ref('')
@@ -85,7 +84,7 @@ const download = (e) => api.download(`/evaluations/${e.id}/export`, 'ket_qua.xls
   <div class="section">
     <h2 v-if="route.query.organization_id">{{ t('list.history_heading', { name: historyOrg || '' }) }}</h2>
     <h2 v-else>{{ t('list.files_heading') }}</h2>
-    <div v-if="unitOnly" class="info-box">{{ selfService ? t('list.info_box_self') : t('list.info_box_unit') }}</div>
+    <div v-if="unitOnly" class="info-box">{{ t('list.info_box_unit') }}</div>
     <div v-else-if="route.query.organization_id" class="info-box">
       {{ t('list.info_box_history') }}
       <a href="#" @click.prevent="backToLatest">{{ t('list.back_to_latest') }}</a>
