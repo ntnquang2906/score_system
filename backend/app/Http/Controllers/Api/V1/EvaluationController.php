@@ -30,9 +30,7 @@ class EvaluationController extends Controller
         $user = $request->user();
 
         $scope = Evaluation::query();
-        if ($user->isSelfServiceUnit()) {
-            $scope->where('submitted_by', $user->id);
-        } elseif (! $user->canSeeAllEvaluations()) {
+        if (! $user->canSeeAllEvaluations()) {
             $scope->whereHas('organization', fn ($q) => $q->where('normalized_key', $user->unitKey()));
         }
 
@@ -74,8 +72,8 @@ class EvaluationController extends Controller
     }
 
     /**
-     * Nộp bài. Gửi multipart/form-data (khi có tệp) hoặc JSON:
-     *   organization_name, functions[], weights[func], answers[func][qid][yes|inputs|note|evidence_text],
+     * Nộp bài (tài khoản đại diện đơn vị; tên đơn vị lấy theo tài khoản). Gửi multipart/form-data (khi có tệp) hoặc JSON:
+     *   functions[], weights[func], answers[func][qid][yes|inputs|note|evidence_text],
      *   evidence[func][qid][] (tệp minh chứng)
      */
     public function store(Request $request, SubmitEvaluation $submit): EvaluationResource
@@ -89,7 +87,7 @@ class EvaluationController extends Controller
 
     /**
      * Sửa bài (admin/editor). Gửi multipart (POST kèm _method=PUT) hoặc JSON, cùng dữ liệu như khi nộp,
-     * thêm remove_attachments[] = id tệp cần xoá. Bài nhập từ hệ cũ: chỉ nhận organization_name.
+     * thêm remove_attachments[] = id tệp cần xoá. Đơn vị của bài giữ nguyên; riêng bài nhập từ hệ cũ chỉ nhận organization_name.
      */
     public function update(Request $request, Evaluation $evaluation, SubmitEvaluation $submit): EvaluationResource
     {

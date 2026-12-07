@@ -57,7 +57,7 @@ docker/
 Yêu cầu: Docker, Docker Compose; Node.js (chỉ để build giao diện). Không cần cài PHP/Composer trên máy.
 
 ```bash
-cp .env.example .env                 # sửa UID/GID (id -u, id -g), mật khẩu; TEMP_ACCOUNTS_CLIENT_SECRET=$(openssl rand -hex 24)
+cp .env.example .env                 # sửa UID/GID (id -u, id -g), mật khẩu; KEYCLOAK_API_CLIENT_SECRET=$(openssl rand -hex 24)
 cp backend/.env.example backend/.env # sửa OIDC_ISSUER theo các link truy cập (cách nhau dấu phẩy), mật khẩu DB/S3
 docker compose up -d --build         # build cả image PHP và evidence-ai
 
@@ -77,16 +77,20 @@ cd frontend && npm install && npm run build   # tạo frontend/dist (Nginx phụ
   sửa giao diện: `npm run build`.
 - Chạy test: `docker compose exec app php artisan test` (dùng database riêng `score_test`, không đụng dữ liệu thật).
 
-## Vai trò
+## Vai trò và tài khoản
+
+Tài khoản do quản trị cấp (không tự đăng ký). Đơn vị gửi đơn đăng ký, quản trị tạo tài khoản ở trang **Tài khoản** trên web
+(`/accounts`, chỉ `admin`): thêm, xoá, đổi cấp, đổi đơn vị, đặt lại mật khẩu. Backend gọi Admin API của Keycloak bằng client
+`score-backend` (khoá `KEYCLOAK_API_CLIENT_SECRET`). Xoá, đổi cấp hoặc đặt lại mật khẩu thì người dùng bị đăng xuất ngay.
 
 Vai trò là realm role trong Keycloak, đi theo token; quyền kiểm tra ở `app/Policies/EvaluationPolicy.php`.
 
-| Vai trò | Quyền |
-|---|---|
-| `admin`, `editor` (lãnh đạo, quản trị) | Xem mọi bài trong tenant, nộp bài cho bất kỳ đơn vị, sửa bài (chấm lại), xem/tải tổng hợp, đặt lại kết luận minh chứng |
-| `viewer` (lãnh đạo chỉ xem) | Xem mọi bài, xem/tải tổng hợp; không nộp, không sửa |
-| `unit` (đơn vị) | Nộp bài và xem bài. Đã gán đơn vị (`unit_name`): chỉ nộp cho đơn vị mình, xem mọi bài của đơn vị. Chưa gán (tài khoản tạm): tự nhập tên đơn vị, chỉ xem bài mình nộp |
-| `researcher` (cán bộ, giảng viên) | Đăng nhập; tra cứu điểm KHCN cá nhân sẽ có ở phiên bản sau |
+| Cấp (trang Tài khoản) | Realm role | Quyền |
+|---|---|---|
+| Quản trị | `admin` | Như lãnh đạo, thêm quản lý tài khoản |
+| Lãnh đạo | `editor` (tài khoản cũ có `viewer`: chỉ xem) | Xem mọi bài trong tenant, sửa bài (chấm lại), xem/tải tổng hợp, đặt lại kết luận minh chứng; không nộp bài |
+| Đại diện đơn vị | `unit` + thuộc tính `unit_name` | Nộp bài và xem mọi bài của đơn vị mình. Tên đơn vị cố định theo tài khoản, form không có ô nhập tên đơn vị |
+| (app mobile) | `researcher` | Đăng nhập; tra cứu điểm KHCN cá nhân sẽ có ở phiên bản sau |
 
 ## Tính năng
 
@@ -145,20 +149,22 @@ Vai trò là realm role trong Keycloak, đi theo token; quyền kiểm tra ở `
 
 ## API (`/api/v1`)
 
-Mọi endpoint (trừ `health`, `temp-accounts`) cần `Authorization: Bearer <access token>`.
+Mọi endpoint (trừ `health`) cần `Authorization: Bearer <access token>`.
 
 | Method | Đường dẫn | Quyền | Mô tả |
 |---|---|---|---|
 | GET | `/health` | công khai | Kiểm tra hệ thống |
-| POST | `/temp-accounts` | công khai, 10 lần/phút | Tạo tài khoản tạm bằng email (đến khi có SSO) |
 | GET | `/me` | đã đăng nhập | Người dùng, vai trò, đơn vị, tenant |
 | GET | `/criteria/active`, `/criteria/{id}` | đã đăng nhập | Bộ tiêu chí đang áp dụng / theo phiên bản |
 | GET | `/evaluations` | xem bài | Danh sách theo phạm vi quyền; `?organization_id=` lịch sử, `?q=`, `?grade=` |
 | GET | `/evaluations/{id}` | xem bài | Chi tiết: điểm, giải thích, kết luận minh chứng, tệp |
-| POST | `/evaluations` | admin, editor, unit | Nộp bài (JSON hoặc multipart kèm tệp) |
-| PUT | `/evaluations/{id}` | admin, editor | Sửa bài, chấm lại |
+| POST | `/evaluations` | unit đã gán đơn vị | Nộp bài (JSON hoặc multipart kèm tệp); đơn vị lấy theo tài khoản |
+| PUT | `/evaluations/{id}` | admin, editor | Sửa bài, chấm lại (giữ nguyên đơn vị) |
 | GET | `/evaluations/{id}/export` | xem bài | Excel 1 bài |
 | GET | `/evaluations/summary`, `/summary/export` | admin, editor, viewer | Tổng hợp (JSON / Excel) |
 | PUT | `/evaluations/{id}/evidence` | admin, editor | Đặt lại kết luận minh chứng 1 tiêu chí (`question_key`, `verdict`, `reason`) |
 | POST | `/evaluations/{id}/evidence/recheck` | admin, editor | Đọc lại tệp chưa đọc được (`all=1`: mọi tệp) |
 | GET | `/attachments/{id}/download` | xem bài | Tải tệp minh chứng |
+| GET, POST | `/accounts` | admin | Danh sách tài khoản của tenant / tạo tài khoản (`username`, `password`, `full_name`, `email`, `level`: admin\|leader\|unit, `unit_name`) |
+| PUT, DELETE | `/accounts/{id}` | admin | Đổi họ tên, email, cấp, đơn vị / xoá tài khoản |
+| PUT | `/accounts/{id}/password` | admin | Đặt lại mật khẩu |

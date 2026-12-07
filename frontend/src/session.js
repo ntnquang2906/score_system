@@ -11,5 +11,7 @@ export async function loadSession() {
 export const hasRole = (...roles) => roles.some((r) => session.user?.roles?.includes(r))
 export const canSeeAllEvaluations = () => hasRole('admin', 'editor', 'viewer')
 export const canSeeEvaluations = () => hasRole('admin', 'editor', 'viewer', 'unit')
-export const canSubmit = () => hasRole('admin', 'editor', 'unit')
+// Chỉ tài khoản đại diện đơn vị đã được gán đơn vị mới nộp bài (tên đơn vị lấy theo tài khoản)
+export const canSubmit = () => hasRole('unit') && !!session.user?.unit_name
+export const canManageAccounts = () => hasRole('admin')
 export const isUnitOnly = () => hasRole('unit') && !hasRole('admin', 'editor')

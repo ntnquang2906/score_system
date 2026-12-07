@@ -236,12 +236,12 @@
       ]
     },
     {
-      "clientId": "score-temp-accounts",
-      "name": "Tài khoản tạm (bỏ khi có SSO)",
-      "description": "Service account tạo tài khoản đơn vị bằng email khi chưa nối VNU-SSO (backend TempAccountController)",
+      "clientId": "score-backend",
+      "name": "Backend: quản lý tài khoản",
+      "description": "Service account để trang quản lý tài khoản (backend AccountController) tạo, sửa, xoá tài khoản",
       "enabled": true,
       "publicClient": false,
-      "secret": "${TEMP_ACCOUNTS_CLIENT_SECRET}",
+      "secret": "${KEYCLOAK_API_CLIENT_SECRET}",
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -385,9 +385,9 @@
       ]
     },
     {
-      "username": "service-account-score-temp-accounts",
+      "username": "service-account-score-backend",
       "enabled": true,
-      "serviceAccountClientId": "score-temp-accounts",
+      "serviceAccountClientId": "score-backend",
       "clientRoles": {
         "realm-management": [
           "manage-users",

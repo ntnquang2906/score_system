@@ -19,20 +19,24 @@ async function request(path, options = {}) {
   return res
 }
 
+// 204 No Content (vd đặt lại mật khẩu, xoá) không có thân để đọc JSON
+const json = (res) => (res.status === 204 ? null : res.json())
+
 export const api = {
-  get: async (path) => (await request(path)).json(),
+  get: async (path) => json(await request(path)),
   /** Gửi FormData (có tệp) hoặc object (JSON) */
-  post: async (path, body) => (await request(path, {
+  post: async (path, body) => json(await request(path, {
     method: 'POST',
     ...(body instanceof FormData
       ? { body }
       : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
-  })).json(),
-  put: async (path, body) => (await request(path, {
+  })),
+  put: async (path, body) => json(await request(path, {
     method: 'PUT',
     body: JSON.stringify(body),
     headers: { 'Content-Type': 'application/json' },
-  })).json(),
+  })),
+  delete: async (path) => json(await request(path, { method: 'DELETE' })),
   /** Tải tệp về máy (Excel, minh chứng) - phải kèm token nên không dùng link thường được */
   async download(path, fallbackName) {
     const res = await request(path)

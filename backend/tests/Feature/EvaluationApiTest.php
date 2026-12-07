@@ -11,6 +11,7 @@ use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use League\Flysystem\UnableToWriteFile;
 use Tests\TestCase;
 
@@ -29,6 +30,7 @@ class EvaluationApiTest extends TestCase
 
     private function activateCriteria(): void
     {
+        $this->tenant();
         CriteriaVersion::create(['version' => 'v1', 'definition' => $this->definition, 'is_active' => true]);
     }
 
@@ -48,11 +50,18 @@ class EvaluationApiTest extends TestCase
         }
 
         return array_replace_recursive([
-            'organization_name' => 'Viện Công nghệ thông tin - ĐHQGHN',
             'functions' => ['basic'],
             'weights' => ['basic' => 100],
             'answers' => $answers,
         ], $override);
+    }
+
+    /** Đăng nhập bằng tài khoản đại diện đơn vị rồi nộp bài (tên đơn vị theo tài khoản) */
+    private function submitAs(string $unit, array $override = []): TestResponse
+    {
+        $this->actingAsRole(['unit'], ['unit_name' => $unit]);
+
+        return $this->postJson('/api/v1/evaluations', $this->validPayload($override))->assertCreated();
     }
 
     public function test_requires_login(): void
@@ -60,9 +69,9 @@ class EvaluationApiTest extends TestCase
         $this->getJson('/api/v1/evaluations')->assertUnauthorized();
     }
 
-    public function test_editor_submits_and_score_matches_scorer(): void
+    public function test_unit_submits_and_score_matches_scorer(): void
     {
-        $this->actingAsRole(['editor']);
+        $this->actingAsRole(['unit'], ['unit_name' => 'Viện Công nghệ thông tin - ĐHQGHN']);
         $this->activateCriteria();
         $payload = $this->validPayload();
 
@@ -75,6 +84,16 @@ class EvaluationApiTest extends TestCase
 
         $this->assertDatabaseHas('organizations', ['normalized_key' => 'vien_cong_nghe_thong_tin']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'evaluation.submitted']);
+    }
+
+    public function test_only_unit_accounts_with_assigned_unit_can_submit(): void
+    {
+        $this->activateCriteria();
+        foreach ([['admin'], ['editor'], ['viewer'], ['researcher'], ['unit']] as $roles) {   // ['unit'] = chưa gán đơn vị
+            $this->actingAsRole($roles);
+            $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Đơn vị bất kỳ']))->assertForbidden();
+        }
+        $this->assertSame(0, Evaluation::count());
     }
 
     public function test_unit_account_submits_for_its_own_unit_with_files(): void
@@ -97,7 +116,7 @@ class EvaluationApiTest extends TestCase
 
     public function test_storage_failure_returns_clear_message_and_saves_nothing(): void
     {
-        $this->actingAsRole(['editor']);
+        $this->actingAsRole(['unit'], ['unit_name' => 'Trường ĐH Công nghệ']);
         $this->activateCriteria();
         $payload = $this->validPayload();
         $firstQ = array_key_first($payload['answers']['basic']);
@@ -115,7 +134,7 @@ class EvaluationApiTest extends TestCase
 
     public function test_validation_messages_follow_old_form_rules(): void
     {
-        $this->actingAsRole(['editor']);
+        $this->actingAsRole(['unit'], ['unit_name' => 'Trường ĐH Công nghệ']);
         $this->activateCriteria();
         $payload = $this->validPayload(['weights' => ['basic' => 90]]);
         $firstQ = array_key_first($payload['answers']['basic']);
@@ -135,10 +154,9 @@ class EvaluationApiTest extends TestCase
 
     public function test_unit_only_sees_its_own_unit(): void
     {
-        $this->actingAsRole(['editor']);
         $this->activateCriteria();
-        $mine = $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Trường ĐH Công nghệ, VNU']))->json('id');
-        $other = $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Trường ĐH Ngoại ngữ']))->json('id');
+        $mine = $this->submitAs('Trường ĐH Công nghệ, VNU')->json('id');
+        $other = $this->submitAs('Trường ĐH Ngoại ngữ')->json('id');
 
         $this->actingAsRole(['unit'], ['unit_name' => 'Trường ĐH Công nghệ']);
         $this->getJson('/api/v1/evaluations')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $mine);
@@ -153,9 +171,8 @@ class EvaluationApiTest extends TestCase
 
     public function test_export_excel_has_legacy_columns(): void
     {
-        $this->actingAsRole(['editor']);
         $this->activateCriteria();
-        $id = $this->postJson('/api/v1/evaluations', $this->validPayload())->json('id');
+        $id = $this->submitAs('Viện Công nghệ thông tin - ĐHQGHN')->json('id');
 
         $res = $this->get("/api/v1/evaluations/$id/export")->assertOk()
             ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -173,13 +190,13 @@ class EvaluationApiTest extends TestCase
 
     public function test_list_shows_only_latest_submission_per_unit_but_keeps_history(): void
     {
-        $this->actingAsRole(['editor']);
         $this->activateCriteria();
-        $old = $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Trường ĐH Công nghệ']))->json('id');
+        $old = $this->submitAs('Trường ĐH Công nghệ')->json('id');
         $this->travel(1)->minutes();
-        $new = $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Truong DH Cong nghe - VNU']))->json('id');
+        $new = $this->submitAs('Truong DH Cong nghe - VNU')->json('id');   // tài khoản khác của cùng đơn vị
         $this->travel(1)->minutes();
-        $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Trường ĐH Ngoại ngữ']));
+        $this->submitAs('Trường ĐH Ngoại ngữ');
+        $this->actingAsRole(['editor']);
 
         // Lãnh đạo: 2 đơn vị -> 2 dòng, ĐH Công nghệ hiện lần nộp mới nhất, kèm số lần nộp
         $res = $this->getJson('/api/v1/evaluations')->assertOk()->assertJsonCount(2, 'data')
@@ -204,11 +221,10 @@ class EvaluationApiTest extends TestCase
 
     public function test_summary_file_has_latest_of_every_unit_and_is_leaders_only(): void
     {
-        $this->actingAsRole(['editor']);
         $this->activateCriteria();
-        $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Đơn vị A cũ']));
+        $this->submitAs('Đơn vị A cũ');
         $this->travel(1)->minutes();
-        $this->postJson('/api/v1/evaluations', $this->validPayload(['organization_name' => 'Trường ĐH Ngoại ngữ']));
+        $this->submitAs('Trường ĐH Ngoại ngữ');
 
         $this->actingAsRole(['viewer']);
         $res = $this->get('/api/v1/evaluations/summary/export')->assertOk();
@@ -253,7 +269,7 @@ class EvaluationApiTest extends TestCase
         $this->assertFalse($created['can_edit']);                          // đơn vị không được sửa
         $this->putJson("/api/v1/evaluations/$id", $payload)->assertForbidden();
 
-        // editor sửa: đổi mọi câu thành "Không" -> điểm phải về 0, đổi tên đơn vị, xoá tệp cũ + thêm tệp mới
+        // editor sửa: đổi mọi câu thành "Không" -> điểm phải về 0, xoá tệp cũ + thêm tệp mới; tên đơn vị gửi lên bị bỏ qua
         $this->actingAsRole(['editor']);
         $edit = $this->validPayload(['organization_name' => 'Trường ĐH Ngoại ngữ']);
         foreach ($edit['answers']['basic'] as $q => $a) {
@@ -273,7 +289,7 @@ class EvaluationApiTest extends TestCase
             'evidence' => ['basic' => [$firstQ => [UploadedFile::fake()->create('moi.pdf', 10)]]],
         ], ['Accept' => 'application/json'])->assertOk();
 
-        $res->assertJsonPath('grade', 'D')->assertJsonPath('organization.name', 'Trường ĐH Ngoại ngữ')
+        $res->assertJsonPath('grade', 'D')->assertJsonPath('organization.name', 'Trường ĐH Công nghệ')
             ->assertJsonCount(1, 'attachments')->assertJsonPath('attachments.0.name', 'moi.pdf');
         $this->assertEquals(0, $res->json('total_score'));
         Storage::disk('s3')->assertMissing($oldKey);
@@ -308,9 +324,8 @@ class EvaluationApiTest extends TestCase
 
     public function test_other_tenant_cannot_see_evaluation(): void
     {
-        $this->actingAsRole(['editor']);
         $this->activateCriteria();
-        $id = $this->postJson('/api/v1/evaluations', $this->validPayload())->json('id');
+        $id = $this->submitAs('Trường ĐH Công nghệ')->json('id');
 
         $this->actingAsRole(['editor'], [], tenant: 'other-university');
         $this->getJson("/api/v1/evaluations/$id")->assertNotFound();

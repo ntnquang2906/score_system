@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError } from '../api'
 import { t, pick } from '../i18n'
-import { session, isUnitOnly } from '../session'
+import { session } from '../session'
 import { confirmDialog } from '../dialog'
 
 const router = useRouter()
@@ -30,8 +30,10 @@ const form = reactive({ organization_name: '', selected: [], weights: {}, answer
 // Tệp không lưu được vào bản nháp (trình duyệt không cho), giữ riêng
 const files = reactive({})
 
-// Tài khoản đơn vị đã gán đơn vị: không nhập tên đơn vị (tài khoản tạm chưa gán đơn vị thì vẫn nhập)
-const unitOnly = !editing && isUnitOnly() && !!session.user.unit_name
+// Tên đơn vị cố định: bài mới theo tài khoản đơn vị, bài đang sửa giữ đơn vị cũ.
+// Chỉ bài nhập từ hệ cũ (organization_only) mới cho đổi tên đơn vị.
+const orgEditable = computed(() => editMode.value === 'organization_only')
+const fixedOrgName = computed(() => (editing ? form.organization_name : session.user.unit_name))
 const functionKeys = computed(() => {
   const keys = Object.keys(definition.value?.functions || {})
   return [...FUNCTION_ORDER.filter((k) => keys.includes(k)), ...keys.filter((k) => !FUNCTION_ORDER.includes(k))]
@@ -162,7 +164,7 @@ function validate() {
     first ??= { path, message }
   }
 
-  if (!unitOnly && !form.organization_name.trim()) add('organization_name', t('form.alert_missing_org'))
+  if (orgEditable.value && !form.organization_name.trim()) add('organization_name', t('form.alert_missing_org'))
   if (editMode.value === 'organization_only') {
     errors.value = errs
     return first
@@ -202,7 +204,7 @@ async function focusField(path) {
 
 function buildFormData() {
   const fd = new FormData()
-  if (!unitOnly) fd.append('organization_name', form.organization_name.trim())
+  if (orgEditable.value) fd.append('organization_name', form.organization_name.trim())
   if (editing) {
     fd.append('_method', 'PUT')
     for (const id of removeIds.value) fd.append('remove_attachments[]', id)
@@ -283,8 +285,8 @@ async function submit() {
       </div>
     </div>
 
-    <template v-if="unitOnly">
-      <div class="info-box">{{ t('form.org_fixed', { name: session.user.unit_name }) }}</div>
+    <template v-if="!orgEditable">
+      <div class="info-box">{{ t(editing ? 'edit.org_fixed' : 'form.org_fixed', { name: fixedOrgName }) }}</div>
     </template>
     <template v-else>
       <label for="f-organization_name">{{ t('form.org_label') }} <span style="color:red">*</span></label>

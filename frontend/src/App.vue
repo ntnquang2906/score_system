@@ -3,7 +3,7 @@ import { RouterLink, RouterView } from 'vue-router'
 import AppDialog from './components/AppDialog.vue'
 import LangSwitch from './components/LangSwitch.vue'
 import { logout } from './auth'
-import { session, canSeeEvaluations, canSubmit } from './session'
+import { session, canManageAccounts, canSeeEvaluations, canSubmit } from './session'
 import { t } from './i18n'
 </script>
 
@@ -14,6 +14,7 @@ import { t } from './i18n'
       <nav>
         <RouterLink v-if="canSubmit()" to="/form">{{ t('nav.form') }}</RouterLink>
         <RouterLink v-if="canSeeEvaluations()" to="/evaluations">{{ t('nav.results') }}</RouterLink>
+        <RouterLink v-if="canManageAccounts()" to="/accounts">{{ t('nav.accounts') }}</RouterLink>
         <RouterLink to="/profile">{{ t('nav.profile') }}</RouterLink>
       </nav>
       <div class="user-info">

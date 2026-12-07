@@ -13,6 +13,16 @@ class User extends Authenticatable
 
     public const ROLES = ['admin', 'editor', 'viewer', 'unit', 'researcher'];
 
+    /** Cấp tài khoản trên trang quản lý tài khoản => realm role Keycloak tương ứng */
+    public const LEVEL_ROLES = [
+        'admin' => ['admin'],     // quản trị: mọi quyền + quản lý tài khoản
+        'leader' => ['editor'],   // lãnh đạo: xem, sửa, kết luận minh chứng mọi bài
+        'unit' => ['unit'],       // đại diện đơn vị: nộp và xem bài của đơn vị được gán
+    ];
+
+    /** Các realm role do trang quản lý tài khoản điều khiển (researcher để riêng cho app mobile) */
+    public const MANAGED_ROLES = ['admin', 'editor', 'viewer', 'unit'];
+
     protected $fillable = [
         'tenant_id', 'sso_subject', 'username', 'email', 'full_name',
         'staff_code', 'unit_name', 'organization_id', 'roles', 'last_login_at',
@@ -42,13 +52,20 @@ class User extends Authenticatable
         return $this->hasAnyRole('admin', 'editor', 'viewer');
     }
 
-    /**
-     * Tài khoản đơn vị chưa gán đơn vị (tài khoản tạm khi chưa có SSO): tự nhập tên đơn vị khi nộp,
-     * chỉ xem được bài chính mình nộp.
-     */
-    public function isSelfServiceUnit(): bool
+    public function canManageAccounts(): bool
     {
-        return $this->hasAnyRole('unit') && ! $this->unit_name && ! $this->canSeeAllEvaluations();
+        return $this->hasAnyRole('admin');
+    }
+
+    /** Cấp tài khoản (admin | leader | unit) suy từ realm role; null nếu không thuộc 3 cấp */
+    public static function levelOf(array $roles): ?string
+    {
+        return match (true) {
+            in_array('admin', $roles, true) => 'admin',
+            (bool) array_intersect(['editor', 'viewer'], $roles) => 'leader',
+            in_array('unit', $roles, true) => 'unit',
+            default => null,
+        };
     }
 
     /** Khoá đơn vị của tài khoản đơn vị (null nếu không phải tài khoản đơn vị). */

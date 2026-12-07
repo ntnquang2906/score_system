@@ -9,7 +9,7 @@ x-php: &php
   image: score-php:dev
   env_file: backend/.env
   environment:
-    TEMP_ACCOUNTS_CLIENT_SECRET: ${TEMP_ACCOUNTS_CLIENT_SECRET:-}   # tạm thời khi chưa có SSO
+    KEYCLOAK_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:-}   # client score-backend: trang quản lý tài khoản
   volumes:
     - ./backend:/var/www/backend
   depends_on:
@@ -129,7 +129,7 @@ services:
       # Mỗi link cho ra 1 issuer riêng -> liệt kê đủ trong OIDC_ISSUER của backend/.env
       KC_HOSTNAME_STRICT: "false"
       KC_PROXY_HEADERS: xforwarded
-      TEMP_ACCOUNTS_CLIENT_SECRET: ${TEMP_ACCOUNTS_CLIENT_SECRET:-}   # dùng trong realm-score.json khi import lần đầu
+      KEYCLOAK_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:-}   # dùng trong realm-score.json khi import lần đầu
       KC_HTTP_ENABLED: "true"
     volumes:
       - ./docker/keycloak/import:/opt/keycloak/data/import:ro

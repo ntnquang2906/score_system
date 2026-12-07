@@ -11,16 +11,12 @@ return [
     'jwks_cache_ttl' => (int) env('OIDC_JWKS_CACHE_TTL', 3600),
     'leeway' => 30,
 
-    // TẠM THỜI khi chưa nối VNU-SSO: đăng nhập bằng email chưa có tài khoản => tự tạo tài khoản đơn vị (role unit)
-    // với mật khẩu vừa nhập (xem TempAccountController). Tài khoản đã cấp không bị đụng tới.
-    // Khi tích hợp SSO: đặt TEMP_ACCOUNTS_ENABLED=false (xem README, mục "Tài khoản tạm").
-    'temp_accounts' => [
-        'enabled' => (bool) env('TEMP_ACCOUNTS_ENABLED', false),
+    // Admin API của Keycloak cho trang quản lý tài khoản (AccountController), gọi bằng service account
+    // của client score-backend (realm-management: manage-users, view-users, view-realm)
+    'keycloak_admin' => [
         'keycloak_url' => env('KEYCLOAK_INTERNAL_URL', 'http://keycloak:8080/auth'),
         'realm' => env('KEYCLOAK_REALM', 'score'),
-        'client_id' => env('TEMP_ACCOUNTS_CLIENT_ID', 'score-temp-accounts'),
-        'client_secret' => env('TEMP_ACCOUNTS_CLIENT_SECRET'),
-        'tenant' => env('TEMP_ACCOUNTS_TENANT', 'vnu'),
-        'role' => 'unit',
+        'client_id' => env('KEYCLOAK_API_CLIENT_ID', 'score-backend'),
+        'client_secret' => env('KEYCLOAK_API_CLIENT_SECRET'),
     ],
 ];

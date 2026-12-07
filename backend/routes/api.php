@@ -1,18 +1,16 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\CriteriaController;
 use App\Http\Controllers\Api\V1\EvaluationController;
 use App\Http\Controllers\Api\V1\EvidenceController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
-use App\Http\Controllers\Api\V1\TempAccountController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class);
-    // TẠM THỜI khi chưa có SSO (xem TempAccountController)
-    Route::post('temp-accounts', TempAccountController::class)->middleware('throttle:10,1');
 
     Route::middleware('auth:api')->group(function () {
         Route::get('me', MeController::class);
@@ -31,5 +29,12 @@ Route::prefix('v1')->group(function () {
         Route::post('evaluations/{evaluation}/evidence/recheck', [EvidenceController::class, 'recheck'])->whereNumber('evaluation');
 
         Route::get('attachments/{attachment}/download', [AttachmentController::class, 'download']);
+
+        // Quản lý tài khoản (chỉ quản trị)
+        Route::get('accounts', [AccountController::class, 'index']);
+        Route::post('accounts', [AccountController::class, 'store'])->middleware('throttle:30,1');
+        Route::put('accounts/{id}', [AccountController::class, 'update'])->whereUuid('id');
+        Route::put('accounts/{id}/password', [AccountController::class, 'password'])->whereUuid('id');
+        Route::delete('accounts/{id}', [AccountController::class, 'destroy'])->whereUuid('id');
     });
 });

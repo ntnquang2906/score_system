@@ -38,10 +38,9 @@ final class SubmitEvaluation
         $criteria = CriteriaVersion::where('is_active', true)->latest('id')->first()
             ?? throw ValidationException::withMessages(['criteria' => 'Chưa có bộ tiêu chí đang áp dụng.']);
 
-        // Tài khoản đơn vị đã gán đơn vị chỉ được nộp cho chính đơn vị mình; tài khoản tạm (chưa gán) tự nhập tên đơn vị
-        $fixedOrg = $user->hasAnyRole('unit') && ! $user->hasAnyRole('admin', 'editor') ? ($user->unit_name ?: $user->organization?->name) : null;
-        $validated = EvaluationRules::validate($criteria->definition, $data, $files, requireOrganizationName: ! $fixedOrg);
-        $orgName = $fixedOrg ?: $validated['organization_name'];
+        // Tên đơn vị cố định theo tài khoản được cấp (thuộc tính unit_name), không lấy từ form
+        $orgName = $user->unit_name ?: throw ValidationException::withMessages(['organization_name' => 'Tài khoản chưa được gán đơn vị, vui lòng liên hệ quản trị.']);
+        $validated = EvaluationRules::validate($criteria->definition, $data, $files);
         $scored = $this->score($criteria->definition, $validated);
 
         $evaluation = $this->transaction(function () use ($user, $criteria, $orgName, $scored, $files, $request) {
@@ -61,7 +60,7 @@ final class SubmitEvaluation
 
     /**
      * Sửa 1 bài đã nộp (admin/editor):
-     *  - bài nộp trên hệ mới: kiểm tra + chấm lại theo đúng bộ tiêu chí bài đó đã dùng; xoá/thêm tệp
+     *  - bài nộp trên hệ mới: kiểm tra + chấm lại theo đúng bộ tiêu chí bài đó đã dùng; xoá/thêm tệp; giữ nguyên đơn vị
      *  - bài nhập từ hệ cũ (không có số liệu gốc): chỉ đổi tên đơn vị
      * Ghi nhật ký giá trị trước/sau.
      *
@@ -93,11 +92,12 @@ final class SubmitEvaluation
         }
 
         $definition = $evaluation->criteriaVersion->definition;
-        $validated = EvaluationRules::validate($definition, $data, $files, requireOrganizationName: true, existingFiles: $existing);
+        $validated = EvaluationRules::validate($definition, $data, $files, existingFiles: $existing);
         $scored = $this->score($definition, $validated);
 
-        $this->transaction(function () use ($evaluation, $validated, $scored, $files, $remove, $before, $request) {
-            $evaluation->update($scored + $this->organizationFields($validated['organization_name']));
+        // Đơn vị của bài giữ nguyên (theo tài khoản đã nộp), chỉ sửa nội dung
+        $this->transaction(function () use ($evaluation, $scored, $files, $remove, $before, $request) {
+            $evaluation->update($scored);
             $this->storeFiles($evaluation->tenant->code, $evaluation, $files);
             $evaluation->attachments()->whereIn('id', $remove->pluck('id'))->delete();
             $this->auditUpdate($evaluation, $before + ['removed_files' => $remove->pluck('original_name')->all()], $request);

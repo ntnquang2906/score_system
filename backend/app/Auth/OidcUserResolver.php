@@ -43,6 +43,11 @@ class OidcUserResolver
             return null;
         }
 
+        // Tài khoản vừa bị quản trị xoá/đổi quyền/đặt lại mật khẩu: token cũ hết hiệu lực ngay
+        if (TokenRevocation::isRevoked($claims['sub'], $claims['iat'] ?? null)) {
+            return null;
+        }
+
         $this->tenants->set($tenant);
 
         $roles = array_values(array_intersect($claims['roles'] ?? [], User::ROLES));
@@ -53,7 +58,7 @@ class OidcUserResolver
             'email' => $claims['email'] ?? null,
             'full_name' => $claims['name'] ?? null,
             'staff_code' => $claims['staff_code'] ?? $user->staff_code,
-            'unit_name' => $claims['unit_name'] ?? $user->unit_name,
+            'unit_name' => $claims['unit_name'] ?? null,   // theo tài khoản Keycloak; quản trị bỏ gán thì mất quyền đơn vị
             'roles' => $roles,
         ]);
         if (! $user->last_login_at || $user->last_login_at->lt(now()->subMinutes(5))) {

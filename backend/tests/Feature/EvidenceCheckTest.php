@@ -52,13 +52,18 @@ class EvidenceCheckTest extends TestCase
             }
         }
 
-        return $this->post('/api/v1/evaluations', [
-            'organization_name' => 'Viện Công nghệ thông tin',
+        // Bài do tài khoản đơn vị nộp, sau đó quay lại người dùng đang thử (lãnh đạo)
+        $reviewer = auth('api')->user();
+        $this->actingAsRole(['unit'], ['unit_name' => 'Viện Công nghệ thông tin']);
+        $created = $this->post('/api/v1/evaluations', [
             'functions' => ['basic'],
             'weights' => ['basic' => 100],
             'answers' => $answers,
             'evidence' => ['basic' => ['basic_collaboration' => [UploadedFile::fake()->create('MOU.pdf', 50, 'application/pdf')]]],
         ], ['Accept' => 'application/json'])->assertCreated()->json();
+        $this->actingAs($reviewer, 'api');
+
+        return $created;
     }
 
     private function detail(array $evaluation, string $qid): array

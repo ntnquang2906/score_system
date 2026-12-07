@@ -13,25 +13,24 @@ use Illuminate\Validation\ValidationException;
  *  - mỗi câu phải có minh chứng: mô tả HOẶC ít nhất 1 tệp
  *
  * Dữ liệu (JSON hoặc multipart):
- *   organization_name, functions[], weights[func], answers[func][qid][yes|inputs|note|evidence_text],
+ *   functions[], weights[func], answers[func][qid][yes|inputs|note|evidence_text],
  *   evidence[func][qid][] (tệp)
+ * Tên đơn vị không nằm trong form: lấy theo tài khoản đại diện đơn vị (SubmitEvaluation).
  */
 final class EvaluationRules
 {
     public const MAX_FILE_KB = 51200; // 50 MB / tệp
 
     /** @param array $existingFiles tệp đã có sẵn (khi sửa bài): [chức năng][mã câu] => true */
-    public static function validate(array $definition, array $data, array $files, bool $requireOrganizationName, array $existingFiles = []): array
+    public static function validate(array $definition, array $data, array $files, array $existingFiles = []): array
     {
         $functionKeys = array_keys($definition['functions']);
 
         $base = Validator::make($data, [
-            'organization_name' => [$requireOrganizationName ? 'required' : 'nullable', 'string', 'max:255'],
             'functions' => ['required', 'array', 'min:1'],
             'functions.*' => ['distinct', 'in:'.implode(',', $functionKeys)],
             'weights' => ['required', 'array'],
         ], [
-            'organization_name.required' => 'Vui lòng nhập tên tổ chức.',
             'functions.required' => 'Vui lòng chọn ít nhất 1 chức năng.',
             'functions.*.in' => 'Chức năng không hợp lệ.',
         ])->validate();
