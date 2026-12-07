@@ -180,6 +180,8 @@ class AccountController extends Controller
             'email' => $user['email'] ?? null,
             'enabled' => $user['enabled'] ?? true,
             'level' => User::levelOf($roles),
+            // Gán nhiều hơn 1 vai trò (vd admin + editor): bấm Sửa > Lưu để chỉ giữ vai trò của cấp
+            'mixed_roles' => count(array_intersect($roles, User::MANAGED_ROLES)) > 1,
             'unit_name' => $user['attributes']['unit_name'][0] ?? null,
             'created_at' => isset($user['createdTimestamp']) ? date(DATE_ATOM, intdiv($user['createdTimestamp'], 1000)) : null,
         ];

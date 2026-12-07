@@ -1,5 +1,5 @@
 <script setup>
-import { session, hasRole } from '../session'
+import { session, hasRole, levelLabel } from '../session'
 import { t } from '../i18n'
 </script>
 
@@ -24,7 +24,7 @@ import { t } from '../i18n'
         <div class="value" style="font-size:16px">{{ session.user.unit_name || session.user.tenant.name }}</div>
       </div>
     </div>
-    <p>{{ t('profile.roles') }}: {{ session.user.roles.map((r) => t(`role.${r}`)).join(', ') || '–' }}</p>
+    <p>{{ t('profile.roles') }}: {{ levelLabel() || '–' }}</p>
   </div>
   <div v-if="hasRole('unit') && !session.user.unit_name" class="report-banner report-banner-error">{{ t('profile.no_unit') }}</div>
   <div class="info-box">{{ t('profile.coming_soon') }}</div>

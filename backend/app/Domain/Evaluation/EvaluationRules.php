@@ -2,6 +2,8 @@
 
 namespace App\Domain\Evaluation;
 
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +22,16 @@ use Illuminate\Validation\ValidationException;
 final class EvaluationRules
 {
     public const MAX_FILE_KB = 51200; // 50 MB / tệp
+
+    public const MAX_FILES = 150;     // số tệp tối đa mỗi lần gửi
+
+    /** Giới hạn số tệp thực tế: không vượt max_file_uploads của PHP (PHP bỏ bớt tệp thừa mà không báo lỗi) */
+    public static function maxFiles(): int
+    {
+        $php = (int) ini_get('max_file_uploads');
+
+        return $php > 1 ? min(self::MAX_FILES, $php - 1) : self::MAX_FILES;
+    }
 
     /** @param array $existingFiles tệp đã có sẵn (khi sửa bài): [chức năng][mã câu] => true */
     public static function validate(array $definition, array $data, array $files, array $existingFiles = []): array
@@ -69,6 +81,14 @@ final class EvaluationRules
                     $rules["evidence.$funcKey.{$q['id']}.*"] = ['file', 'max:'.self::MAX_FILE_KB];
                 }
             }
+        }
+
+        $fileCount = count(array_filter(Arr::flatten($files), fn ($f) => $f instanceof UploadedFile));
+        if ($fileCount > self::maxFiles()) {
+            throw ValidationException::withMessages([
+                'evidence' => 'Mỗi lần gửi tối đa '.self::maxFiles().' tệp minh chứng (đang chọn '.$fileCount.' tệp). '
+                    .'Vui lòng gộp bớt tệp (vd nén ZIP hoặc gộp PDF).',
+            ]);
         }
 
         $validated = Validator::make($data + ['evidence' => $files], $rules, $messages)->validate();

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Evaluation\EvaluationRules;
 use App\Domain\Scoring\EvaluationScorer;
 use App\Models\Attachment;
 use App\Models\AuditLog;
@@ -149,6 +150,21 @@ class EvaluationApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['weights']);
 
+        $this->assertSame(0, Evaluation::count());
+    }
+
+    public function test_too_many_files_is_rejected_with_clear_message(): void
+    {
+        $this->actingAsRole(['unit'], ['unit_name' => 'Trường ĐH Công nghệ']);
+        $this->activateCriteria();
+        $payload = $this->validPayload();
+        $firstQ = array_key_first($payload['answers']['basic']);
+        $files = array_map(fn ($i) => UploadedFile::fake()->create("tep-$i.pdf", 1), range(0, EvaluationRules::maxFiles()));
+
+        $this->post('/api/v1/evaluations', $payload + ['evidence' => ['basic' => [$firstQ => $files]]], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('evidence')
+            ->assertJsonPath('errors.evidence.0', fn ($m) => str_contains($m, 'tối đa '.EvaluationRules::maxFiles().' tệp'));
         $this->assertSame(0, Evaluation::count());
     }
 

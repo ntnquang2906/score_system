@@ -59,23 +59,54 @@ Yêu cầu: Docker, Docker Compose; Node.js (chỉ để build giao diện). Kh�
 ```bash
 cp .env.example .env                 # sửa UID/GID (id -u, id -g), mật khẩu; KEYCLOAK_API_CLIENT_SECRET=$(openssl rand -hex 24)
 cp backend/.env.example backend/.env # sửa OIDC_ISSUER theo các link truy cập (cách nhau dấu phẩy), mật khẩu DB/S3
+cp docker/seaweedfs/s3.json.example docker/seaweedfs/s3.json   # khoá S3 (không nằm trong git)
 docker compose up -d --build         # build cả image PHP và evidence-ai
 
 # lần đầu
 docker compose exec app composer install
 docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate --database=pgsql_owner --seed   # schema + tenant vnu + bộ tiêu chí v1
+docker compose logs s3-init                   # phải có dòng "Bucket score-files san sang"
+bash ops/rotate-secrets.sh                    # thay mọi mật khẩu/khoá phát triển bằng giá trị ngẫu nhiên
 
 cd frontend && npm install && npm run build   # tạo frontend/dist (Nginx phục vụ thư mục này)
 ```
 
-- Link truy cập công khai: **https://scoring.datasphere.id.vn/** và **http://a36a0a125b14.sn.mynetname.net:6868/** (tự chuyển sang link HTTPS);
-  quản trị Keycloak tại `/auth/admin` (`admin` / `KEYCLOAK_ADMIN_PASSWORD`). Nginx nghe ở cổng `NGINX_PORT` (mặc định 6868).
-- Realm `score` được import tự động lần đầu từ `docker/keycloak/import/realm-score.json`, gồm vai trò, client và vài tài khoản thử
-  (mật khẩu `Dev@12345`, xoá trước khi dùng thật). Thêm link truy cập mới: thêm vào `OIDC_ISSUER` và *Valid redirect URIs* của client `score-web`.
+- Link truy cập công khai: **https://scoring.datasphere.id.vn/** (HTTP tự chuyển sang HTTPS) và
+  **http://a36a0a125b14.sn.mynetname.net:6868/** (tự chuyển sang link HTTPS). Nginx nghe ở cổng `NGINX_PORT` (mặc định 6868).
+- Quản trị Keycloak tại `/auth/admin` (`admin` / `KEYCLOAK_ADMIN_PASSWORD`), **chỉ mở trong mạng nội bộ**
+  (vd `http://192.168.88.13:6868/auth/admin`); từ Internet bị chặn ở Nginx (`docker/nginx/internal-only.inc`).
+- Realm `score` được import tự động lần đầu từ `docker/keycloak/import/realm-score.json`, gồm vai trò, client, chính sách mật khẩu
+  và 1 tài khoản quản trị web `admin` (mật khẩu `Dev@12345`, bắt buộc đổi ở lần đăng nhập đầu). Các tài khoản khác tạo ở trang
+  **Tài khoản**. Realm JSON chỉ áp dụng lần đầu: Keycloak đã chạy từ trước thì áp bằng `bash ops/keycloak-harden.sh`.
+  Thêm link truy cập mới: thêm vào `OIDC_ISSUER` và *Valid redirect URIs* của client `score-web`.
+- IP người dùng: Nginx chỉ tin `X-Forwarded-For` từ cloudflared (192.168.88.6); Laravel chỉ tin proxy trong `TRUSTED_PROXIES`.
+  Đổi máy chạy cloudflared thì sửa cả `set_real_ip_from` và `internal-only.inc` trong `docker/nginx/` lẫn `TRUSTED_PROXIES`.
 - Sửa code backend: `docker compose restart queue` (worker giữ code cũ); sửa `docker/evidence-ai/`: `docker compose up -d --build evidence-ai`;
   sửa giao diện: `npm run build`.
 - Chạy test: `docker compose exec app php artisan test` (dùng database riêng `score_test`, không đụng dữ liệu thật).
+
+## Sao lưu và khôi phục
+
+Script trong `ops/` (chạy từ bất kỳ đâu; cần quyền docker):
+
+| Script | Việc |
+|---|---|
+| `BACKUP_ROOT=~/backups/score bash ops/backup.sh` | Sao lưu CSDL `score`, `keycloak`, tệp minh chứng và cấu hình (dừng nginx, queue, seaweedfs vài chục giây). Tự xoá bản cũ hơn `KEEP_DAYS` (mặc định 7); `OFFSITE=user@host:/dir` chép thêm sang máy khác |
+| `BK=<thư mục bản sao lưu> bash ops/restore-verify.sh` | Diễn tập khôi phục sang container tạm, không đụng stack đang chạy; in `KET QUA: DAT` |
+| `BK=<thư mục bản sao lưu> bash ops/restore.sh` | Khôi phục đè lên stack đang chạy (hỏi xác nhận; CSDL và tệp cũ được giữ lại để quay lui) |
+| `bash ops/keycloak-harden.sh` | Áp chính sách mật khẩu, xoá client `score-dev-cli` và tài khoản thử trên Keycloak đang chạy |
+| `bash ops/rotate-secrets.sh` | Đổi đồng bộ mật khẩu DB (`score`, `score_app`), khoá S3, khoá client `score-backend`, mật khẩu admin Keycloak; tạo lại container và tự kiểm tra |
+| `bash ops/healthcheck-alert.sh` | Kiểm tra container, health, đĩa; báo qua Telegram/webhook đặt trong `ops/alert.env` (mỗi sự cố báo 1 lần) |
+
+Lịch đề xuất (`crontab -e`):
+
+```
+# Giờ máy chủ là UTC: sao lưu 01:30 và diễn tập khôi phục 02:00 (giờ Việt Nam); kiểm tra sức khoẻ mỗi 5 phút
+30 18 * * * BACKUP_ROOT=$HOME/backups/score bash /home/nguyentiennhatquang/score_system/ops/backup.sh >> $HOME/backups/score/backup.log 2>&1
+*/5 * * * * bash /home/nguyentiennhatquang/score_system/ops/healthcheck-alert.sh >> $HOME/backups/score/alert.log 2>&1
+0 19 1 * * BK=$(ls -d $HOME/backups/score/backup_* | tail -1) bash /home/nguyentiennhatquang/score_system/ops/restore-verify.sh >> $HOME/backups/score/verify.log 2>&1
+```
 
 ## Vai trò và tài khoản
 

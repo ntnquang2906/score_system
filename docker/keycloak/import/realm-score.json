@@ -16,6 +16,7 @@
   "ssoSessionMaxLifespan": 86400,
   "offlineSessionIdleTimeout": 2592000,
   "bruteForceProtected": true,
+  "passwordPolicy": "length(8) and notUsername(undefined) and notEmail(undefined)",
   "roles": {
     "realm": [
       {
@@ -154,88 +155,6 @@
       ]
     },
     {
-      "clientId": "score-dev-cli",
-      "name": "Dev CLI (chỉ dùng khi dev)",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
-      "defaultClientScopes": [
-        "basic",
-        "profile",
-        "email"
-      ],
-      "protocolMappers": [
-        {
-          "name": "tenant",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
-          "config": {
-            "user.attribute": "tenant",
-            "claim.name": "tenant",
-            "jsonType.label": "String",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true",
-            "introspection.token.claim": "true"
-          }
-        },
-        {
-          "name": "staff_code",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
-          "config": {
-            "user.attribute": "staff_code",
-            "claim.name": "staff_code",
-            "jsonType.label": "String",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true",
-            "introspection.token.claim": "true"
-          }
-        },
-        {
-          "name": "unit_name",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
-          "config": {
-            "user.attribute": "unit_name",
-            "claim.name": "unit_name",
-            "jsonType.label": "String",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true",
-            "introspection.token.claim": "true"
-          }
-        },
-        {
-          "name": "roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
-          "config": {
-            "claim.name": "roles",
-            "multivalued": "true",
-            "jsonType.label": "String",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true",
-            "introspection.token.claim": "true"
-          }
-        },
-        {
-          "name": "aud-score-api",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
-          "config": {
-            "included.custom.audience": "score-api",
-            "access.token.claim": "true",
-            "id.token.claim": "false",
-            "introspection.token.claim": "true"
-          }
-        }
-      ]
-    },
-    {
       "clientId": "score-backend",
       "name": "Backend: quản lý tài khoản",
       "description": "Service account để trang quản lý tài khoản (backend AccountController) tạo, sửa, xoá tài khoản",
@@ -275,112 +194,13 @@
         ]
       },
       "realmRoles": [
-        "admin",
-        "editor"
+        "admin"
       ],
       "credentials": [
         {
           "type": "password",
           "value": "Dev@12345",
-          "temporary": false
-        }
-      ]
-    },
-    {
-      "username": "editor",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "editor@score.local",
-      "firstName": "Lãnh đạo",
-      "lastName": "Biên tập",
-      "attributes": {
-        "tenant": [
-          "vnu"
-        ]
-      },
-      "realmRoles": [
-        "editor"
-      ],
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Dev@12345",
-          "temporary": false
-        }
-      ]
-    },
-    {
-      "username": "viewer",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "viewer@score.local",
-      "firstName": "Lãnh đạo",
-      "lastName": "Xem",
-      "attributes": {
-        "tenant": [
-          "vnu"
-        ]
-      },
-      "realmRoles": [
-        "viewer"
-      ],
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Dev@12345",
-          "temporary": false
-        }
-      ]
-    },
-    {
-      "username": "unit.uet",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "unit.uet@score.local",
-      "firstName": "Tài khoản",
-      "lastName": "ĐH Công nghệ",
-      "attributes": {
-        "tenant": [
-          "vnu"
-        ],
-        "unit_name": [
-          "Trường Đại học Công nghệ"
-        ]
-      },
-      "realmRoles": [
-        "unit"
-      ],
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Dev@12345",
-          "temporary": false
-        }
-      ]
-    },
-    {
-      "username": "gv.test",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "gv.test@score.local",
-      "firstName": "Giảng viên",
-      "lastName": "Thử nghiệm",
-      "attributes": {
-        "tenant": [
-          "vnu"
-        ],
-        "staff_code": [
-          "CB000001"
-        ]
-      },
-      "realmRoles": [
-        "researcher"
-      ],
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Dev@12345",
-          "temporary": false
+          "temporary": true
         }
       ]
     },

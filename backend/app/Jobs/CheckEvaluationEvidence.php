@@ -11,7 +11,11 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 
-/** Đọc lần lượt các tệp minh chứng đang chờ của 1 bài; đọc xong tệp nào thì kết luận và chấm lại ngay. */
+/**
+ * Đọc lần lượt các tệp minh chứng đang chờ của 1 bài; đọc xong tệp nào thì kết luận và chấm lại ngay.
+ * Bài nhiều tệp: gần hết giờ thì dừng và giao 1 job mới đọc tiếp, để job không bị dừng giữa chừng
+ * (mỗi tệp có thể mất tới evidence.analyzer_timeout giây).
+ */
 class CheckEvaluationEvidence implements ShouldQueue
 {
     use Queueable;
@@ -45,7 +49,15 @@ class CheckEvaluationEvidence implements ShouldQueue
                     }
                 }
             }
-            foreach ($evaluation->attachments()->where('analysis_status', 'pending')->orderBy('id')->get() as $attachment) {
+            $started = now();
+            // Chỉ bắt đầu đọc tệp mới khi còn đủ thời gian cho 1 tệp chậm nhất
+            $budget = max(60, $this->timeout - (int) config('evidence.analyzer_timeout') - 30);
+            foreach ($evaluation->attachments()->where('analysis_status', 'pending')->orderBy('id')->get() as $i => $attachment) {
+                if ($i > 0 && $started->diffInSeconds(now()) > $budget) {
+                    self::dispatch($this->evaluationId, $this->tenantId);
+
+                    return;
+                }
                 $q = $questions[$attachment->question_key] ?? null;
                 $analyzer->analyze($attachment, $q ? [
                     'criterion' => $q['text'],

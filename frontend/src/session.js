@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { api } from './api'
+import { t } from './i18n'
 
 // Thông tin người dùng hiện tại (từ /api/v1/me)
 export const session = reactive({ user: null })
@@ -15,3 +16,10 @@ export const canSeeEvaluations = () => hasRole('admin', 'editor', 'viewer', 'uni
 export const canSubmit = () => hasRole('unit') && !!session.user?.unit_name
 export const canManageAccounts = () => hasRole('admin')
 export const isUnitOnly = () => hasRole('unit') && !hasRole('admin', 'editor')
+
+/** Nhãn cấp tài khoản (mỗi tài khoản đúng 1 cấp): Quản trị / Lãnh đạo / Đại diện đơn vị */
+export const levelLabel = () => {
+  const level = session.user?.level
+  if (level) return t(`accounts.level_${level}`)
+  return session.user?.roles?.includes('researcher') ? t('role.researcher') : ''
+}

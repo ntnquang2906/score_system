@@ -94,6 +94,7 @@ class AccountManagementTest extends TestCase
         $unit = collect($res->json('data'))->firstWhere('username', 'uet');
         $this->assertSame(['unit', 'Trường ĐH Công nghệ'], [$unit['level'], $unit['unit_name']]);
         $this->assertSame('leader', collect($res->json('data'))->firstWhere('username', 'lanhdao')['level']);
+        $this->assertFalse($unit['mixed_roles']);
     }
 
     public function test_creates_unit_account_with_fixed_unit_name(): void
@@ -133,6 +134,17 @@ class AccountManagementTest extends TestCase
         $this->assertFalse(TokenRevocation::isRevoked($admin->sso_subject, now()->timestamp));
     }
 
+    public function test_each_account_keeps_exactly_one_level_role(): void
+    {
+        $this->actingAsAdmin();
+
+        // Lãnh đạo (editor) lên quản trị: bỏ editor, chỉ còn admin
+        $this->putJson('/api/v1/accounts/'.self::LEADER_ID, ['full_name' => 'A', 'level' => 'admin'])->assertOk();
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/users/'.self::LEADER_ID.'/role-mappings/realm') && array_column($r->data(), 'name') === ['editor']);
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/users/'.self::LEADER_ID.'/role-mappings/realm') && array_column($r->data(), 'name') === ['admin']);
+    }
+
     public function test_admin_cannot_delete_or_demote_self_and_cannot_touch_other_tenant(): void
     {
         $admin = $this->actingAsAdmin();
@@ -162,7 +174,7 @@ class AccountManagementTest extends TestCase
         $claims = ['sub' => self::UNIT_ID, 'iat' => now()->subMinute()->timestamp, 'tenant' => 'vnu', 'roles' => ['unit'], 'unit_name' => 'Trường ĐH Công nghệ'];
         $this->mock(OidcTokenVerifier::class)->shouldReceive('verify')->andReturn($claims);
 
-        $this->getJson('/api/v1/me', ['Authorization' => 'Bearer x'])->assertOk()->assertJsonPath('unit_name', 'Trường ĐH Công nghệ');
+        $this->getJson('/api/v1/me', ['Authorization' => 'Bearer x'])->assertOk()->assertJsonPath('unit_name', 'Trường ĐH Công nghệ')->assertJsonPath('level', 'unit');
 
         TokenRevocation::revoke(self::UNIT_ID);
         $this->app['auth']->forgetGuards();   // mỗi request thật là 1 lần xác thực mới

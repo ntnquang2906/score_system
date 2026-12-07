@@ -18,6 +18,8 @@ class AttachmentResource extends JsonResource
             'mime_type' => $this->mime_type,
             'size' => $this->size,
             'analysis_status' => $this->analysis_status,
+            // Chờ đọc quá 20 phút (job bị dừng giữa chừng): giao diện cho phép bấm đọc lại
+            'analysis_stalled' => $this->analysis_status === 'pending' && $this->updated_at?->lt(now()->subMinutes(20)),
             'download_url' => url("/api/v1/attachments/{$this->id}/download"),
         ];
     }

@@ -1,4 +1,12 @@
 # Stack dev/staging. Chạy: docker compose up -d --build
+
+# Log của mọi container: xoay vòng, tối đa 5 tệp x 10 MB (mặc định json-file không giới hạn, có thể đầy đĩa)
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 x-php: &php
   build:
     context: .
@@ -7,6 +15,7 @@ x-php: &php
       UID: ${UID:-1000}
       GID: ${GID:-1000}
   image: score-php:dev
+  logging: *logging
   env_file: backend/.env
   environment:
     KEYCLOAK_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:-}   # client score-backend: trang quản lý tài khoản
@@ -20,6 +29,12 @@ x-php: &php
 services:
   nginx:
     image: nginx:1.27-alpine
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/index.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     ports:
       - "${NGINX_PORT:-6868}:80"
     volumes:
@@ -31,6 +46,11 @@ services:
 
   app:
     <<: *php
+    healthcheck:   # php-fpm còn nhận kết nối
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   # Việc chạy nền: đọc tệp minh chứng (hàng đợi evidence, mỗi job tới 15 phút), rồi tới hàng đợi chung
   queue:
@@ -42,6 +62,12 @@ services:
   evidence-ai:
     build: ./docker/evidence-ai
     image: score-evidence-ai:dev
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     environment:
       VLM_URL: ${VLM_URL:-}                     # trống => chỉ OCR + xử lý ảnh; có GPU: http://vlm:11434
       VLM_MODEL: ${VLM_MODEL:-qwen2.5vl:7b}
@@ -54,6 +80,7 @@ services:
   #   rồi đặt VLM_URL=http://vlm:11434 trong .env và docker compose up -d evidence-ai
   vlm:
     image: ollama/ollama:0.12.6
+    logging: *logging
     profiles: [gpu]
     environment:
       OLLAMA_KEEP_ALIVE: 30m                    # rảnh 30 phút thì trả bộ nhớ GPU (card dùng chung với nhóm khác)
@@ -71,6 +98,7 @@ services:
 
   postgres:
     image: postgres:17-alpine
+    logging: *logging
     environment:
       POSTGRES_DB: score
       POSTGRES_USER: score
@@ -88,6 +116,12 @@ services:
 
   redis:
     image: redis:7-alpine
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     volumes:
       - redisdata:/data
     restart: unless-stopped
@@ -96,26 +130,38 @@ services:
   # Production có thể thay bằng S3 của nhà cung cấp cloud trong nước, chỉ đổi biến AWS_* trong backend/.env
   seaweedfs:
     image: chrislusf/seaweedfs:3.97
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9333/cluster/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -volume.max=0
     volumes:
       - s3data:/data
       - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     restart: unless-stopped
 
-  s3-init:   # tạo bucket 1 lần rồi thoát
+  # Tạo bucket 1 lần rồi thoát (script: docker/seaweedfs/init-bucket.sh).
+  # Chờ tới khi lệnh liệt kê bucket không còn báo lỗi; chưa tạo được bucket thì thoát mã lỗi để Docker chạy lại.
+  s3-init:
     image: chrislusf/seaweedfs:3.97
+    logging: *logging
     depends_on: [seaweedfs]
-    entrypoint: >
-      /bin/sh -c "
-      until echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888 2>&1 | grep -qv error; do sleep 2; done;
-      echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888 | grep -q score-files
-      || echo 's3.bucket.create -name score-files' | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888;
-      echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888
-      "
-    restart: "no"
+    entrypoint: ["/bin/sh", "/init-bucket.sh"]
+    volumes:
+      - ./docker/seaweedfs/init-bucket.sh:/init-bucket.sh:ro
+    restart: on-failure
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.2
+    logging: *logging
+    healthcheck:   # image không có curl/wget: thử mở kết nối tới cổng HTTP
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin

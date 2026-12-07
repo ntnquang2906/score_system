@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Evaluation\EvaluationRules;
 use App\Http\Controllers\Controller;
 use App\Models\CriteriaVersion;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ class CriteriaController extends Controller
             'version' => $criteria->version,
             'definition' => $criteria->definition,
             'evidence_check' => (bool) config('evidence.enabled'),
+            'max_files' => EvaluationRules::maxFiles(),
         ]);
     }
 
@@ -29,6 +31,7 @@ class CriteriaController extends Controller
             'version' => $criteria->version,
             'definition' => $criteria->definition,
             'evidence_check' => (bool) config('evidence.enabled'),
+            'max_files' => EvaluationRules::maxFiles(),
         ]);
     }
 }

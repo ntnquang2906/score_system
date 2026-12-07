@@ -18,3 +18,9 @@ mobile-app/android/.gradle/
 mobile-app/android/local.properties
 mobile-app/android/captures/
 mobile-app/android/*.apk
+
+# Khoá S3 thật (tạo từ docker/seaweedfs/s3.json.example, đổi bằng ops/rotate-secrets.sh)
+docker/seaweedfs/s3.json
+
+# Kênh báo động của ops/healthcheck-alert.sh (có token)
+ops/alert.env

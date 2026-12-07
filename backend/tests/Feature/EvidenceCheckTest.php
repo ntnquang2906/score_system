@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\CheckEvaluationEvidence;
 use App\Models\CriteriaVersion;
 use App\Models\Evaluation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -168,5 +170,38 @@ class EvidenceCheckTest extends TestCase
         $this->assertEquals(7, $e['total_score']);
         $this->assertNull($e['evidence']);
         Http::assertNothingSent();
+    }
+
+    public function test_long_job_hands_remaining_files_to_a_new_job(): void
+    {
+        $this->actingAsRole(['editor']);
+        CriteriaVersion::create(['version' => 'v1', 'definition' => $this->definition, 'is_active' => true]);
+        Queue::fake();
+        $id = $this->submit()['id'];
+        $evaluation = Evaluation::find($id);
+        $first = $evaluation->attachments()->first();
+        foreach ([1, 2] as $n) {   // thêm 2 tệp đang chờ đọc
+            $evaluation->attachments()->create($first->only('question_key', 'object_key', 'mime_type', 'size') + ['original_name' => "them-$n.pdf", 'analysis_status' => 'pending']);
+        }
+        // Mỗi tệp đọc mất 5 phút: sau tệp đầu đã quá thời gian cho phép bắt đầu tệp mới
+        Http::fake(function () {
+            $this->travel(300)->seconds();
+
+            return Http::response(self::MOU);
+        });
+
+        app()->call([new CheckEvaluationEvidence($id, $evaluation->tenant_id), 'handle']);
+
+        $this->assertSame(1, $evaluation->attachments()->where('analysis_status', 'done')->count());
+        $this->assertSame(2, $evaluation->attachments()->where('analysis_status', 'pending')->count());
+        Queue::assertPushed(CheckEvaluationEvidence::class, 2);   // 1 lúc nộp bài + 1 job đọc tiếp
+
+        // Job đọc tiếp cũng hỏng: sau 20 phút tệp chờ được đánh dấu kẹt để lãnh đạo bấm đọc lại
+        $stalled = fn () => collect($this->getJson("/api/v1/evaluations/$id")->json('attachments'))->where('analysis_stalled', true)->count();
+        $this->assertSame(0, $stalled());
+        $this->travel(21)->minutes();
+        $this->assertSame(2, $stalled());   // 2 tệp còn chờ; tệp đã đọc xong không tính
+        $this->postJson("/api/v1/evaluations/$id/evidence/recheck")->assertOk();
+        Queue::assertPushed(CheckEvaluationEvidence::class, 3);
     }
 }

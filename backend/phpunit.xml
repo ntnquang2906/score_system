@@ -23,11 +23,10 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <server name="CACHE_STORE" value="array" force="true"/>
-        <!-- Test chạy trên DB riêng score_test (role owner để tự chạy migration) -->
-        <server name="DB_CONNECTION" value="pgsql" force="true"/>
+        <!-- Test chạy trên DB riêng score_test bằng role owner (để tự chạy migration);
+             tài khoản và mật khẩu lấy từ DB_OWNER_* trong backend/.env, không ghi cứng ở đây -->
+        <server name="DB_CONNECTION" value="pgsql_owner" force="true"/>
         <server name="DB_DATABASE" value="score_test" force="true"/>
-        <server name="DB_USERNAME" value="score" force="true"/>
-        <server name="DB_PASSWORD" value="score" force="true"/>
         <env name="DB_URL" value=""/>
         <server name="MAIL_MAILER" value="array" force="true"/>
         <server name="QUEUE_CONNECTION" value="sync" force="true"/>

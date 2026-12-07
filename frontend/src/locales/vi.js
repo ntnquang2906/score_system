@@ -157,7 +157,7 @@ export default {
   'profile.staff_code': 'Mã cán bộ',
   'profile.email': 'Email',
   'profile.unit': 'Tenant',
-  'profile.roles': 'Vai trò',
+  'profile.roles': 'Cấp tài khoản',
   'profile.coming_soon': 'Tra cứu điểm KHCN cá nhân, thông báo đề tài/công bố sẽ có trong phiên bản tiếp theo.',
   'form.evidence_help_auto': 'Nhận mọi định dạng: PDF, ảnh chụp (cả HEIC của iPhone), Word, Excel, PowerPoint (mọi phiên bản), tệp nén ZIP/RAR/7z... Hệ thống tự đọc tệp để kiểm tra loại văn bản, tên đơn vị, năm, chữ ký và con dấu, nên tải bản PDF/ảnh chụp văn bản đã ký, đóng dấu.',
   'form.evidence_file_required': 'Chưa có tệp minh chứng: chỉ có mô tả thì cần mô tả nêu rõ nội dung tiêu chí (sẽ chờ lãnh đạo xem lại), nếu không sẽ được 0 điểm.',
@@ -246,4 +246,6 @@ export default {
   'accounts.credentials_hint': "Gửi thông tin này cho người đăng ký. Mật khẩu chỉ hiện một lần.",
   'accounts.copy': "Sao chép thông tin đăng nhập",
   'accounts.copied': "Đã sao chép",
+  'form.alert_too_many_files': "Mỗi lần gửi tối đa {max} tệp minh chứng (đang chọn {n} tệp). Vui lòng gộp bớt tệp, ví dụ nén ZIP hoặc gộp nhiều trang vào một PDF.",
+  'accounts.mixed_roles': "Đang gán nhiều vai trò: bấm Sửa rồi Lưu để chỉ giữ 1 cấp",
 }

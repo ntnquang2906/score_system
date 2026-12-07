@@ -19,6 +19,7 @@ const FUNCTION_ORDER = ['basic', 'applied', 'tech', 'policy']
 const DRAFT_KEY = `score_form_draft_v2_${session.user.id}`
 
 const definition = ref(null)
+const maxFiles = ref(150)         // số tệp tối đa mỗi lần gửi (máy chủ báo qua bộ tiêu chí)
 const evidenceCheck = ref(false)   // hệ thống tự đọc tệp minh chứng: trả lời Có mà không có tệp => 0 điểm
 const loadError = ref('')
 const submitting = ref(false)
@@ -129,6 +130,7 @@ onMounted(async () => {
       loadDraft()
       const criteria = await api.get('/criteria/active')
       evidenceCheck.value = criteria.evidence_check
+      maxFiles.value = criteria.max_files || maxFiles.value
       definition.value = criteria.definition
     }
   } catch (e) {
@@ -152,6 +154,7 @@ async function loadForEdit() {
   form.weights = Object.fromEntries(Object.entries(e.answers.weights || {}).map(([k, v]) => [k, String(v)]))
   form.answers = JSON.parse(JSON.stringify(e.answers.answers || {}))
   evidenceCheck.value = criteria.evidence_check
+  maxFiles.value = criteria.max_files || maxFiles.value
   definition.value = criteria.definition
 }
 
@@ -235,9 +238,13 @@ async function submit() {
     return
   }
 
-  const totalMb = form.selected
-    .flatMap((f) => Object.values(files[f] || {}).flat())
-    .reduce((sum, file) => sum + file.size, 0) / 1048576
+  const chosen = form.selected.flatMap((f) => Object.values(files[f] || {}).flat())
+  if (chosen.length > maxFiles.value) {
+    serverErrors.value = [t('form.alert_too_many_files', { max: maxFiles.value, n: chosen.length })]
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
+  const totalMb = chosen.reduce((sum, file) => sum + file.size, 0) / 1048576
   if (totalMb > 50 && !(await confirmDialog(t('form.confirm_large_file', { mb: totalMb.toFixed(1) })))) return
 
   submitting.value = true

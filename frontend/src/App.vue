@@ -3,7 +3,7 @@ import { RouterLink, RouterView } from 'vue-router'
 import AppDialog from './components/AppDialog.vue'
 import LangSwitch from './components/LangSwitch.vue'
 import { logout } from './auth'
-import { session, canManageAccounts, canSeeEvaluations, canSubmit } from './session'
+import { session, canManageAccounts, canSeeEvaluations, canSubmit, levelLabel } from './session'
 import { t } from './i18n'
 </script>
 
@@ -20,7 +20,7 @@ import { t } from './i18n'
       <div class="user-info">
         <LangSwitch on-dark />
         <span>{{ session.user.full_name || session.user.username }}</span>
-        <span v-for="r in session.user.roles" :key="r" class="role-badge">{{ t(`role.${r}`) }}</span>
+        <span v-if="levelLabel()" class="role-badge">{{ levelLabel() }}</span>
         <button type="button" class="logout-btn" @click="logout">{{ t('nav.logout') }}</button>
       </div>
     </div>

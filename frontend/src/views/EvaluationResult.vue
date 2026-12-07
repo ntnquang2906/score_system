@@ -62,7 +62,8 @@ const downloadFile = (a) => api.download(`/attachments/${a.id}/download`, a.name
 const EVIDENCE_ICON = { pass: '🟢', review: '🟡', fail: '🔴', pending: '⏳' }
 const onlyAttention = ref(false)   // chỉ hiện tiêu chí cần xem lại / không đạt
 const attentionCount = computed(() => (evaluation.value?.evidence?.review || 0) + (evaluation.value?.evidence?.fail || 0))
-const unreadFiles = computed(() => (evaluation.value?.attachments || []).filter((a) => a.analysis_status !== 'done' && a.analysis_status !== 'pending'))
+// Tệp chưa đọc được, kể cả tệp chờ quá lâu (job đọc bị dừng giữa chừng)
+const unreadFiles = computed(() => (evaluation.value?.attachments || []).filter((a) => a.analysis_status !== 'done' && (a.analysis_status !== 'pending' || a.analysis_stalled)))
 const pending = computed(() => (evaluation.value?.evidence?.pending || 0) > 0)
 
 // Tệp đang được đọc: tự tải lại kết quả mỗi 10 giây

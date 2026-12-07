@@ -156,7 +156,7 @@ export default {
   'profile.staff_code': 'Staff code',
   'profile.email': 'Email',
   'profile.unit': 'Tenant',
-  'profile.roles': 'Roles',
+  'profile.roles': 'Account level',
   'profile.coming_soon': 'Personal S&T score lookup and project/publication notifications are coming in the next version.',
   'form.evidence_help_auto': 'Any format is accepted: PDF, photos (incl. iPhone HEIC), Word, Excel, PowerPoint (all versions), ZIP/RAR/7z archives... The system reads the files to check the document type, unit name, year, signature and stamp; a PDF/photo of the signed and stamped document works best.',
   'form.evidence_file_required': 'No evidence file yet: a description alone must clearly cover the criterion (it will await review), otherwise the criterion scores 0.',
@@ -245,4 +245,6 @@ export default {
   'accounts.credentials_hint': "Send these details to the applicant. The password is shown only once.",
   'accounts.copy': "Copy sign-in details",
   'accounts.copied': "Copied",
+  'form.alert_too_many_files': "At most {max} evidence files per submission ({n} selected). Please combine files, e.g. into a ZIP or a single PDF.",
+  'accounts.mixed_roles': "Has several roles: click Edit then Save to keep a single level",
 }

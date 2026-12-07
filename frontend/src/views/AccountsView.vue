@@ -286,6 +286,7 @@ async function copyCredentials() {
                     <strong>{{ a.username }}</strong>
                     <span v-if="a.is_self" class="muted"> ({{ t('accounts.you') }})</span>
                     <div v-if="!a.enabled" class="muted">{{ t('accounts.disabled') }}</div>
+                    <div v-if="a.mixed_roles" class="field-error">{{ t('accounts.mixed_roles') }}</div>
                   </td>
                   <td>{{ a.full_name || '–' }}<div v-if="a.email" class="muted">{{ a.email }}</div></td>
                   <td v-if="g.level === 'unit'">{{ a.unit_name || '–' }}</td>
