@@ -3,6 +3,8 @@
 #   - chính sách mật khẩu: tối thiểu 8 ký tự, không trùng tên đăng nhập/email
 #   - xoá client score-dev-cli (cho phép đăng nhập bằng mật khẩu qua API)
 #   - xoá các tài khoản thử dùng chung mật khẩu Dev@12345: editor, viewer, unit.uet, gv.test
+#   - bỏ redirect URI localhost của client score-web (chỉ giữ domain, IP LAN, app mobile)
+# Chạy lại nhiều lần vẫn an toàn (mục đã xử lý thì bỏ qua).
 # Cách dùng: bash ops/keycloak-harden.sh   (hỏi xác nhận trước khi xoá)
 set -euo pipefail
 
@@ -39,3 +41,12 @@ for u in $TEST_USERS; do
         kc delete "users/$id" -r "$REALM" && echo "Đã xoá tài khoản $u"
     done
 done
+
+# Redirect URI: bỏ các địa chỉ localhost (môi trường dev), giữ nguyên phần còn lại
+WEB_ID=$(kc get clients -r "$REALM" -q clientId=score-web --fields id --format csv --noquotes | head -1)
+URIS=$(kc get "clients/$WEB_ID" -r "$REALM" --fields redirectUris | python3 -c '
+import json, sys
+uris = json.load(sys.stdin)["redirectUris"]
+print(json.dumps([u for u in uris if "localhost" not in u]))')
+kc update "clients/$WEB_ID" -r "$REALM" -s "redirectUris=$URIS"
+echo "Redirect URI của score-web: $URIS"
